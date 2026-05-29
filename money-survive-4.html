@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>wallet-cpr</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&display=swap');
+*{font-family:'Noto Sans KR',sans-serif;box-sizing:border-box}
+body{background:#0a0a0a;color:#e5e5e5;min-height:100vh}
+.neon{color:#ff6b00;text-shadow:0 0 10px rgba(255,107,0,.5)}
+.neon-border{border:2px solid #ff6b00;box-shadow:0 0 15px rgba(255,107,0,.15)}
+.tab-active{background:#ff6b00!important;color:#000!important;font-weight:700}
+.blink{animation:blinkAnim .6s infinite alternate}
+@keyframes blinkAnim{from{opacity:1}to{opacity:.3}}
+@keyframes popIn{from{transform:scale(.5);opacity:0}to{transform:scale(1);opacity:1}}
+.pop-in{animation:popIn .4s ease-out}
+.card{background:#161616;border:1px solid #2a2a2a;border-radius:16px;padding:24px}
+input[type=number]{background:#1e1e1e;border:1px solid #333;color:#fff;border-radius:10px;padding:12px 16px;width:100%;outline:none;font-size:16px}
+input:focus{border-color:#ff6b00;box-shadow:0 0 8px rgba(255,107,0,.2)}
+.btn{background:#ff6b00;color:#000;font-weight:700;padding:14px 24px;border-radius:12px;border:none;cursor:pointer;transition:all .2s;width:100%;font-size:16px}
+.btn:hover{background:#ff8533;transform:translateY(-1px)}
+.btn:active{transform:scale(.97)}
+.cat-btn{background:#1e1e1e;border:1px solid #333;padding:12px 6px;border-radius:10px;cursor:pointer;transition:all .15s;text-align:center;white-space:nowrap;font-size:13px}
+.cat-btn:hover{border-color:#ff6b00}
+.cat-btn.selected{border-color:#ff6b00;background:#2a1a00;color:#ff6b00}
+.alert-banner{background:linear-gradient(90deg,#7f1d1d,#991b1b);border:2px solid #ef4444;border-radius:12px;padding:16px;display:none}
+.tip-card{background:linear-gradient(135deg,#1a1a2e,#16213e);border:2px solid #ff6b00;border-radius:16px;padding:32px;text-align:center}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.cal-head{text-align:center;font-size:11px;color:#666;padding:6px 0;font-weight:700}
+.cal-day{position:relative;text-align:center;padding:6px 2px 4px;border-radius:10px;cursor:pointer;font-size:13px;transition:all .15s;min-height:72px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:2px;color:#aaa}
+.cal-day:hover{background:#222}
+.cal-day.disabled{color:#333;cursor:default;pointer-events:none}
+.cal-day.is-today{border:1px solid #555;color:#fff}
+.cal-day.is-selected{background:#ff6b00;color:#000;font-weight:700}
+.cal-day.is-payday{border:2px solid #ff6b00;color:#ff6b00}
+.cal-day .day-num{font-size:12px;line-height:1;margin-bottom:1px}
+.cal-day .spend-icon{font-size:14px;line-height:1}
+.cal-day .spend-amt{font-size:9px;color:#ff6b00;font-weight:700;line-height:1;white-space:nowrap;overflow:hidden;max-width:100%}
+.cal-nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.cal-nav button{background:#1e1e1e;border:1px solid #333;color:#fff;width:36px;height:36px;border-radius:10px;cursor:pointer;font-size:18px;display:flex;align-items:center;justify-content:center}
+.cal-nav button:hover{border-color:#ff6b00}
+</style>
+</head>
+<body class="flex flex-col items-center p-4">
+<div class="w-full max-w-xl">
+
+<!-- Header -->
+<div class="text-center py-5">
+<h1 class="text-3xl font-black neon">💊 Wallet-CPR</h1>
+<p class="text-sm text-gray-500 mt-1">다음 알바비까지 버티기 챌린지</p>
+</div>
+
+<!-- Tabs -->
+<div class="flex gap-2 mb-6">
+<button onclick="showTab(0)" id="tabBtn0" class="flex-1 py-3 rounded-xl text-sm font-bold bg-[#1e1e1e] text-gray-400 transition-all">1. 자금 설정</button>
+<button onclick="showTab(1)" id="tabBtn1" class="flex-1 py-3 rounded-xl text-sm font-bold bg-[#1e1e1e] text-gray-400 transition-all">2. 지출 대시보드</button>
+<button onclick="showTab(2)" id="tabBtn2" class="flex-1 py-3 rounded-xl text-sm font-bold bg-[#1e1e1e] text-gray-400 transition-all">3. 미래 예측</button>
+</div>
+
+<!-- ===== PAGE 0: 초기 자금 설정 ===== -->
+<div id="page0" class="space-y-5">
+  <div class="card space-y-5">
+    <div class="text-center">
+      <span class="text-5xl">🏦</span>
+      <h2 class="text-xl font-bold mt-2">초기 자금 설정</h2>
+      <p class="text-gray-500 text-sm mt-1">현재 잔고를 입력하고, 아래 캘린더에서 입금일을 선택하세요</p>
+    </div>
+    <div>
+      <label class="block text-sm text-gray-400 mb-2">💰 현재 통장 잔고 (원)</label>
+      <input type="number" id="inputBalance" placeholder="예: 150000" min="0" oninput="updateFundPreview()">
+    </div>
+
+    <!-- 비상금 설정 -->
+    <div style="background:#1a1000;border:1px solid #ff6b00;border-radius:12px;padding:16px">
+      <div class="flex items-center justify-between mb-3">
+        <label class="text-sm font-bold text-orange-400">🚨 비상금 적립 비율</label>
+        <div class="flex items-center gap-2">
+          <input type="range" id="emergencyPct" min="5" max="50" value="15" step="5"
+            oninput="syncPctInput()" style="accent-color:#ff6b00;width:100px">
+          <div class="flex items-center gap-1">
+            <input type="number" id="emergencyPctNum" value="15" min="5" max="50" step="5"
+              oninput="syncPctSlider()"
+              style="background:#1e1e1e;border:1px solid #ff6b00;color:#ff6b00;border-radius:8px;padding:4px 8px;width:60px;font-weight:bold;font-size:15px;text-align:center;outline:none">
+            <span class="text-orange-400 font-bold">%</span>
+          </div>
+        </div>
+      </div>
+      <div id="fundPreview" class="space-y-2 text-sm text-gray-400">
+        <p class="text-gray-600 text-xs">잔고를 입력하면 분배 내역이 표시됩니다</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <label class="block text-sm text-gray-400 mb-3">📅 다음 알바비 / 용돈 입금일</label>
+    <div id="calSetup"></div>
+    <p id="txtPayday" class="text-center text-sm mt-3 neon" style="display:none"></p>
+  </div>
+
+  <button class="btn text-lg" onclick="startChallenge()">🔥 챌린지 시작하기</button>
+  <p id="errSetup" class="text-red-400 text-sm text-center" style="display:none"></p>
+</div>
+
+<!-- ===== PAGE 1: 지출 대시보드 ===== -->
+<div id="page1" class="space-y-4" style="display:none">
+  <div id="alertBanner" class="alert-banner">
+    <p class="text-white font-bold text-center text-sm">🚨 비상사태! 하루 한도가 10,000원 이하로 떨어졌습니다! 당장 지갑을 잠그세요!</p>
+  </div>
+
+  <!-- 전광판 -->
+  <div class="card neon-border text-center py-8">
+    <p class="text-gray-400 text-sm">앞으로의 하루 생존 한도</p>
+    <p id="elLimit" class="text-6xl font-black neon mt-3 mb-4">₩0</p>
+    <div class="flex justify-around text-sm text-gray-500">
+      <div><span class="block text-xs">생존 자금</span><span id="elBalance" class="text-white font-bold text-lg">₩0</span></div>
+      <div class="w-px bg-gray-700"></div>
+      <div><span class="block text-xs">비상금</span><span id="elEmergency" class="text-orange-400 font-bold text-lg">₩0</span></div>
+      <div class="w-px bg-gray-700"></div>
+      <div><span class="block text-xs">남은 일수</span><span id="elDday" class="text-orange-400 font-bold text-lg">0일</span></div>
+    </div>
+  </div>
+
+  <!-- 식사 등급 -->
+  <div class="card">
+    <p id="elMealGrade" class="font-bold text-lg"></p>
+    <p id="elMealRec" class="text-gray-400 text-sm mt-1"></p>
+  </div>
+
+  <!-- 지출 입력 -->
+  <div class="card space-y-5">
+    <h3 class="font-bold text-lg">💰 지출 기록하기</h3>
+    <div>
+      <label class="block text-sm text-gray-400 mb-3">카테고리 선택</label>
+      <div class="grid grid-cols-5 gap-2">
+        <button class="cat-btn" onclick="pickCat(this)" data-cat="식비 🍔">🍔 식비</button>
+        <button class="cat-btn" onclick="pickCat(this)" data-cat="카페 ☕️">☕️ 카페</button>
+        <button class="cat-btn" onclick="pickCat(this)" data-cat="쇼핑 🛍️">🛍️ 쇼핑</button>
+        <button class="cat-btn" onclick="pickCat(this)" data-cat="취미 🎮">🎮 취미</button>
+        <button class="cat-btn" onclick="pickCat(this)" data-cat="기타 💸" data-is-etc="true">💸 기타</button>
+      </div>
+      <!-- 기타 직접 입력 -->
+      <div id="etcInput" style="display:none;margin-top:10px">
+        <label class="block text-xs text-gray-500 mb-1">✏️ 어디에 썼나요? (직접 입력)</label>
+        <input type="text" id="inputEtcLabel" placeholder="예: 택시비, 약국, 문구점..." maxlength="15"
+          style="background:#1e1e1e;border:1px solid #ff6b00;color:#fff;border-radius:10px;padding:10px 14px;width:100%;outline:none;font-size:14px"
+          oninput="updateEtcCat()">
+      </div>
+    </div>
+    <div>
+      <label class="block text-sm text-gray-400 mb-2">지출 금액 (원)</label>
+      <input type="number" id="inputSpend" placeholder="예: 5000" min="0">
+    </div>
+    <button class="btn" onclick="recordSpend()">📝 지출 기록</button>
+    <p id="errSpend" class="text-red-400 text-sm text-center" style="display:none"></p>
+  </div>
+
+  <!-- 지출 캘린더 -->
+  <div class="card">
+    <h3 class="font-bold text-lg mb-3">📅 지출 캘린더</h3>
+    <div id="calDash"></div>
+    <div id="dayDetail"></div>
+  </div>
+
+  <!-- 지출 로그 -->
+  <div id="spendLog" class="space-y-2"></div>
+</div>
+
+<!-- ===== PAGE 2: 내일의 생존 자금 시뮬레이터 ===== -->
+<div id="page2" class="space-y-4" style="display:none">
+  <div class="card">
+    <div class="text-center mb-5">
+      <span class="text-5xl">🔮</span>
+      <h2 class="text-xl font-bold mt-2">내일의 생존 자금 시뮬레이터</h2>
+      <p class="text-gray-500 text-sm mt-1">내일 지출을 조절하면 모레부터 하루 한도가 어떻게 바뀔지 미리 확인하세요</p>
+    </div>
+
+    <!-- 내일 예상 지출 입력 -->
+    <div style="background:#1a1000;border:1px solid #ff6b00;border-radius:12px;padding:16px;margin-bottom:16px">
+      <label class="block text-sm font-bold text-orange-400 mb-3">📅 내일 예상 지출 금액</label>
+      <div class="flex items-center gap-3 mb-3">
+        <input type="range" id="simSlider" min="0" max="100000" value="0" step="1000"
+          oninput="syncSimInput()" style="accent-color:#ff6b00;flex:1">
+        <div class="flex items-center gap-1">
+          <input type="number" id="simInput" value="0" min="0" step="1000"
+            oninput="syncSimSlider()"
+            style="background:#1e1e1e;border:1px solid #ff6b00;color:#fff;border-radius:8px;padding:6px 10px;width:100px;font-size:15px;text-align:right;outline:none">
+          <span class="text-gray-400 text-sm">원</span>
+        </div>
+      </div>
+      <div class="flex justify-between text-xs text-gray-600">
+        <span>무지출</span>
+        <span id="simSliderLabel" class="text-orange-400 font-bold">0원</span>
+        <span>10만원</span>
+      </div>
+    </div>
+
+    <!-- 시뮬레이션 결과 -->
+    <div id="simResult" style="background:#0f1a0f;border:1px solid #2a2a2a;border-radius:12px;padding:20px">
+      <p class="text-gray-600 text-sm text-center">챌린지를 시작하면 시뮬레이션이 활성화됩니다</p>
+    </div>
+  </div>
+
+  <!-- 예측 그래프 -->
+  <div class="card">
+    <h3 class="font-bold text-lg mb-4">📊 모레부터의 하루 한도 예측</h3>
+    <div id="simChart" style="display:flex;align-items:flex-end;gap:4px;height:120px;padding:0 4px"></div>
+    <div class="flex justify-between text-xs text-gray-600 mt-2">
+      <span>내일</span>
+      <span>모레</span>
+      <span>그 다음날</span>
+      <span>+3일</span>
+      <span>+4일</span>
+    </div>
+    <div class="flex gap-4 mt-3 text-xs">
+      <span style="color:#ff6b00">■ 지출할 경우</span>
+      <span style="color:#22c55e">■ 무지출 성공 시</span>
+    </div>
+  </div>
+</div>
+
+<p class="text-center text-gray-600 text-xs mt-8 pb-4">© 2026 Wallet-CPR | 가난해도 힘내자 💪</p>
+</div>
+
+<script>
+// ===== 전역 상태 =====
+let gBalance = 0;          // 생존 자금 (비상금 제외)
+let gEmergencyFund = 0;    // 비상금
+let gTotalBalance = 0;     // 총 잔고
+let gEmergencyPct = 15;    // 비상금 비율 (%)
+let gDaysLeft = 0;
+let gDailyLimit = 0;
+let gSelectedCat = '';
+let gPaydayStr = '';
+let gSpendHistory = {}; // { 'YYYY-MM-DD': [{cat, amt}, ...] }
+let gChallengeStarted = false;
+
+// 캘린더 뷰 상태
+let calSetupY, calSetupM;
+let calDashY, calDashM;
+
+const NOW = new Date();
+NOW.setHours(0,0,0,0);
+const TODAY_STR = fmtDate(NOW);
+
+function fmtDate(d) {
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+function fmtMoney(n) { return Math.floor(n).toLocaleString('ko-KR'); }
+
+// ===== 비상금 비율 동기화 =====
+function syncPctInput() {
+  var v = parseInt(document.getElementById('emergencyPct').value);
+  document.getElementById('emergencyPctNum').value = v;
+  gEmergencyPct = v;
+  updateFundPreview();
+}
+function syncPctSlider() {
+  var v = parseInt(document.getElementById('emergencyPctNum').value);
+  if (isNaN(v)) return;
+  v = Math.min(50, Math.max(5, v));
+  document.getElementById('emergencyPct').value = v;
+  gEmergencyPct = v;
+  updateFundPreview();
+}
+
+// ===== 자금 분배 미리보기 =====
+function updateFundPreview() {
+  var bal = parseInt(document.getElementById('inputBalance').value) || 0;
+  var pct = parseInt(document.getElementById('emergencyPct').value) || 15;
+  var previewEl = document.getElementById('fundPreview');
+
+  if (bal <= 0) {
+    previewEl.innerHTML = '<p class="text-gray-600 text-xs">잔고를 입력하면 분배 내역이 표시됩니다</p>';
+    return;
+  }
+
+  var emergency = Math.floor(bal * pct / 100);
+  var survival = bal - emergency;
+
+  previewEl.innerHTML = `
+    <div style="display:flex;flex-direction:column;gap:6px">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <span>🚨 비상금 (${pct}%)</span>
+        <span style="color:#ff6b00;font-weight:bold">₩${fmtMoney(emergency)}</span>
+      </div>
+      <div style="background:#2a2a2a;border-radius:4px;height:6px;overflow:hidden">
+        <div style="background:#ff6b00;height:100%;width:${pct}%;transition:width .3s"></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <span>💪 생존 자금 (${100-pct}%)</span>
+        <span style="color:#22c55e;font-weight:bold">₩${fmtMoney(survival)}</span>
+      </div>
+    </div>
+  `;
+}
+
+// ===== 탭 전환 =====
+function showTab(i) {
+  for (let t = 0; t < 3; t++) {
+    document.getElementById('page' + t).style.display = (t === i) ? '' : 'none';
+    document.getElementById('tabBtn' + t).classList.toggle('tab-active', t === i);
+  }
+  if (i === 1) renderCalDash();
+  if (i === 2) renderSimulator();
+}
+
+// ===== 카테고리 아이콘 맵 =====
+function getCatIcon(cat) {
+  if (!cat) return '💸';
+  if (cat.startsWith('식비')) return '🍔';
+  if (cat.startsWith('카페')) return '☕';
+  if (cat.startsWith('쇼핑')) return '🛍';
+  if (cat.startsWith('취미')) return '🎮';
+  return '💸';
+}
+
+// ===== 캘린더 렌더링 =====
+function buildCalendar(targetId, year, month, options) {
+  const container = document.getElementById(targetId);
+  const firstDay = new Date(year, month, 1).getDay();
+  const lastDate = new Date(year, month + 1, 0).getDate();
+  const monthNames = ['1월','2월','3월','4월','5월','6월','7월','8월','9월','10월','11월','12월'];
+
+  let h = '<div class="cal-nav">';
+  h += '<button type="button" onclick="navCal(\''+targetId+'\',-1)">‹</button>';
+  h += '<span class="font-bold text-lg">' + year + '년 ' + monthNames[month] + '</span>';
+  h += '<button type="button" onclick="navCal(\''+targetId+'\',1)">›</button>';
+  h += '</div><div class="cal-grid">';
+
+  ['일','월','화','수','목','금','토'].forEach(function(d) { h += '<div class="cal-head">' + d + '</div>'; });
+
+  for (let i = 0; i < firstDay; i++) h += '<div></div>';
+
+  for (let d = 1; d <= lastDate; d++) {
+    let ds = year + '-' + String(month+1).padStart(2,'0') + '-' + String(d).padStart(2,'0');
+    let cls = 'cal-day';
+
+    if (ds === TODAY_STR) cls += ' is-today';
+
+    if (options.mode === 'setup') {
+      let thisDate = new Date(year, month, d);
+      if (thisDate <= NOW) cls += ' disabled';
+      if (ds === gPaydayStr) cls += ' is-selected';
+      h += '<div class="' + cls + '" onclick="onPickPayday(\''+ds+'\')">' +
+           '<span class="day-num">' + d + '</span>' +
+           '</div>';
+    } else {
+      if (ds === gPaydayStr) cls += ' is-payday';
+      var spends = gSpendHistory[ds];
+      var inner = '<span class="day-num">' + d + '</span>';
+      if (spends && spends.length > 0) {
+        // 총 지출액
+        var total = spends.reduce(function(s, x) { return s + x.amt; }, 0);
+        // 가장 큰 지출의 카테고리 아이콘 표시
+        var biggest = spends.reduce(function(a, b) { return a.amt >= b.amt ? a : b; });
+        var icon = getCatIcon(biggest.cat);
+        var amtStr = total >= 10000 ? (Math.round(total/1000) + 'k') : fmtMoney(total);
+        inner += '<span class="spend-icon">' + icon + '</span>';
+        inner += '<span class="spend-amt">-' + amtStr + '</span>';
+        if (spends.length > 1) {
+          inner += '<span style="font-size:8px;color:#888;line-height:1">외 ' + (spends.length-1) + '건</span>';
+        }
+      }
+      h += '<div class="' + cls + '" onclick="onShowDay(\''+ds+'\')">' + inner + '</div>';
+    }
+  }
+
+  h += '</div>';
+  container.innerHTML = h;
+}
+
+function navCal(id, dir) {
+  if (id === 'calSetup') {
+    calSetupM += dir;
+    if (calSetupM > 11) { calSetupM = 0; calSetupY++; }
+    if (calSetupM < 0) { calSetupM = 11; calSetupY--; }
+    renderCalSetup();
+  } else {
+    calDashM += dir;
+    if (calDashM > 11) { calDashM = 0; calDashY++; }
+    if (calDashM < 0) { calDashM = 11; calDashY--; }
+    renderCalDash();
+  }
+}
+
+function renderCalSetup() { buildCalendar('calSetup', calSetupY, calSetupM, { mode: 'setup' }); }
+function renderCalDash() { buildCalendar('calDash', calDashY, calDashM, { mode: 'dash' }); }
+
+// ===== 캘린더 클릭 핸들러 =====
+function onPickPayday(ds) {
+  let picked = new Date(ds + 'T00:00:00');
+  if (picked <= NOW) return;
+  gPaydayStr = ds;
+  document.getElementById('txtPayday').style.display = '';
+  document.getElementById('txtPayday').textContent = '📌 선택된 입금일: ' + ds;
+  renderCalSetup();
+}
+
+function onShowDay(ds) {
+  var el = document.getElementById('dayDetail');
+  if (!gSpendHistory[ds] || gSpendHistory[ds].length === 0) {
+    el.innerHTML = '<div style="background:#1a1a1a;border:1px solid #333;border-radius:10px;padding:12px;margin-top:10px;font-size:13px">📭 ' + ds + ' — 지출 내역이 없습니다.</div>';
+    return;
+  }
+  var total = 0;
+  var inner = '<div style="background:#1a1a1a;border:1px solid #333;border-radius:10px;padding:12px;margin-top:10px;font-size:13px">';
+  inner += '<p style="font-weight:bold;margin-bottom:8px">📋 ' + ds + ' 지출 내역</p>';
+  gSpendHistory[ds].forEach(function(s) {
+    inner += '<p>🔴 ' + s.cat + ' — ' + fmtMoney(s.amt) + '원</p>';
+    total += s.amt;
+  });
+  inner += '<p style="margin-top:8px;padding-top:8px;border-top:1px solid #444;font-weight:bold;color:#ff6b00">합계: ' + fmtMoney(total) + '원</p></div>';
+  el.innerHTML = inner;
+}
+
+// ===== 챌린지 시작 =====
+function startChallenge() {
+  var bVal = document.getElementById('inputBalance').value;
+  var errEl = document.getElementById('errSetup');
+
+  if (!bVal || parseInt(bVal) <= 0) {
+    errEl.textContent = '통장 잔고를 입력해주세요!';
+    errEl.style.display = '';
+    return;
+  }
+  if (!gPaydayStr) {
+    errEl.textContent = '캘린더에서 입금일을 선택해주세요!';
+    errEl.style.display = '';
+    return;
+  }
+
+  var payDate = new Date(gPaydayStr + 'T00:00:00');
+  var diff = Math.ceil((payDate - NOW) / (1000 * 60 * 60 * 24));
+  if (diff <= 0) {
+    errEl.textContent = '입금일은 오늘 이후여야 합니다!';
+    errEl.style.display = '';
+    return;
+  }
+
+  gTotalBalance = parseInt(bVal);
+  gEmergencyPct = parseInt(document.getElementById('emergencyPct').value) || 15;
+  gEmergencyFund = Math.floor(gTotalBalance * gEmergencyPct / 100);
+  gBalance = gTotalBalance - gEmergencyFund;
+  gDaysLeft = diff;
+  gDailyLimit = Math.floor(gBalance / gDaysLeft);
+  gChallengeStarted = true;
+  errEl.style.display = 'none';
+
+  // 시뮬레이터 슬라이더 max 고정 10만원
+  document.getElementById('simSlider').max = 100000;
+
+  refreshDashboard();
+  showTab(1);
+}
+
+// ===== 대시보드 갱신 =====
+function refreshDashboard() {
+  var limitEl = document.getElementById('elLimit');
+  limitEl.textContent = '₩' + fmtMoney(gDailyLimit);
+  document.getElementById('elBalance').textContent = '₩' + fmtMoney(gBalance);
+  document.getElementById('elEmergency').textContent = '₩' + fmtMoney(gEmergencyFund);
+  document.getElementById('elDday').textContent = gDaysLeft + '일';
+
+  var banner = document.getElementById('alertBanner');
+  if (gDailyLimit <= 10000) {
+    banner.style.display = 'block';
+    limitEl.classList.add('blink');
+    limitEl.style.color = '#ef4444';
+    limitEl.style.textShadow = '0 0 15px rgba(239,68,68,.6)';
+  } else {
+    banner.style.display = 'none';
+    limitEl.classList.remove('blink');
+    limitEl.style.color = '#ff6b00';
+    limitEl.style.textShadow = '0 0 10px rgba(255,107,0,.5)';
+  }
+
+  var grade, rec;
+  if (gDailyLimit >= 8000) {
+    grade = '등급: 학식 + 카페 가능 🍗';
+    rec = '추천: 학식 (5,000원) + 아이스 아메리카노 (2,000원)';
+  } else if (gDailyLimit >= 5000) {
+    grade = '등급: 눈물의 학식 생존자 🍛';
+    rec = '추천: 오늘의 학식 (5,000원)';
+  } else {
+    grade = '등급: 편의점 하이에나 🍜';
+    rec = '추천: 삼각김밥+컵라면 (3,500원) / 1+1 핫바';
+  }
+  document.getElementById('elMealGrade').textContent = grade;
+  document.getElementById('elMealRec').textContent = rec;
+}
+
+// ===== 카테고리 선택 =====
+function pickCat(btn) {
+  document.querySelectorAll('.cat-btn').forEach(function(b) { b.classList.remove('selected'); });
+  btn.classList.add('selected');
+  var isEtc = btn.getAttribute('data-is-etc') === 'true';
+  var etcBox = document.getElementById('etcInput');
+  if (isEtc) {
+    etcBox.style.display = '';
+    var label = document.getElementById('inputEtcLabel').value.trim();
+    gSelectedCat = label ? label + ' 💸' : '기타 💸';
+  } else {
+    etcBox.style.display = 'none';
+    document.getElementById('inputEtcLabel').value = '';
+    gSelectedCat = btn.getAttribute('data-cat');
+  }
+}
+function updateEtcCat() {
+  var label = document.getElementById('inputEtcLabel').value.trim();
+  gSelectedCat = label ? label + ' 💸' : '기타 💸';
+}
+
+// ===== 지출 기록 =====
+function recordSpend() {
+  var amtVal = parseInt(document.getElementById('inputSpend').value);
+  var errEl = document.getElementById('errSpend');
+
+  if (!gSelectedCat) {
+    errEl.textContent = '카테고리를 선택해주세요!';
+    errEl.style.display = '';
+    return;
+  }
+  if (!amtVal || amtVal <= 0) {
+    errEl.textContent = '올바른 금액을 입력해주세요!';
+    errEl.style.display = '';
+    return;
+  }
+  if (amtVal > gBalance) {
+    errEl.textContent = '생존 자금보다 큰 금액은 지출할 수 없습니다! (비상금은 사용 불가)';
+    errEl.style.display = '';
+    return;
+  }
+  errEl.style.display = 'none';
+
+  gBalance -= amtVal;
+  gDaysLeft = Math.max(gDaysLeft - 1, 1);
+  gDailyLimit = Math.floor(gBalance / gDaysLeft);
+
+  if (!gSpendHistory[TODAY_STR]) gSpendHistory[TODAY_STR] = [];
+  gSpendHistory[TODAY_STR].push({ cat: gSelectedCat, amt: amtVal });
+
+  refreshDashboard();
+  renderCalDash();
+
+  var logDiv = document.getElementById('spendLog');
+  var newCard = document.createElement('div');
+  newCard.className = 'card pop-in';
+  newCard.innerHTML = '<p class="text-sm">방금 <span class="neon font-bold">[' + gSelectedCat + ']</span> 카테고리에 <span class="text-white font-bold">' + fmtMoney(amtVal) + '원</span>을 지출하셨습니다!</p>';
+  logDiv.prepend(newCard);
+
+  document.getElementById('inputSpend').value = '';
+}
+
+// ===== 시뮬레이터 =====
+function syncSimInput() {
+  var v = parseInt(document.getElementById('simSlider').value);
+  document.getElementById('simInput').value = v;
+  document.getElementById('simSliderLabel').textContent = fmtMoney(v) + '원';
+  renderSimulator();
+}
+function syncSimSlider() {
+  var v = parseInt(document.getElementById('simInput').value) || 0;
+  var maxV = parseInt(document.getElementById('simSlider').max);
+  v = Math.max(0, Math.min(maxV, v));
+  document.getElementById('simSlider').value = v;
+  document.getElementById('simSliderLabel').textContent = fmtMoney(v) + '원';
+  renderSimulator();
+}
+
+function renderSimulator() {
+  var resultEl = document.getElementById('simResult');
+  var chartEl = document.getElementById('simChart');
+
+  if (!gChallengeStarted || gDaysLeft <= 1) {
+    resultEl.innerHTML = '<p class="text-gray-600 text-sm text-center">챌린지를 시작하면 시뮬레이션이 활성화됩니다</p>';
+    chartEl.innerHTML = '';
+    return;
+  }
+
+  var tomSpend = parseInt(document.getElementById('simInput').value) || 0;
+  // 내일 지출할 경우: 내일 이후 남은 일수 = gDaysLeft - 1
+  var daysAfterTomorrow = Math.max(gDaysLeft - 1, 1);
+
+  // 시나리오 A: 내일 tomSpend 지출
+  var balA = gBalance - tomSpend;
+  var limitA = balA <= 0 ? 0 : Math.floor(balA / daysAfterTomorrow);
+
+  // 시나리오 B: 내일 무지출
+  var balB = gBalance;
+  var limitB = Math.floor(balB / daysAfterTomorrow);
+
+  var isZeroSpend = tomSpend === 0;
+
+  if (isZeroSpend) {
+    resultEl.innerHTML = `
+      <div style="text-align:center">
+        <p style="color:#22c55e;font-size:13px;margin-bottom:8px">🎉 무지출 도전 시나리오</p>
+        <p style="font-size:28px;font-weight:900;color:#22c55e">₩${fmtMoney(limitB)}</p>
+        <p style="color:#aaa;font-size:13px;margin-top:6px">내일 무지출 성공 시 모레부터 하루 한도</p>
+        <p style="background:#0a2a0a;border:1px solid #22c55e;border-radius:8px;padding:10px;margin-top:12px;font-size:13px;color:#86efac">
+          💚 오늘 한도(₩${fmtMoney(gDailyLimit)})보다<br>
+          <strong style="font-size:16px">₩${fmtMoney(limitB - gDailyLimit)}</strong> 올라갑니다!
+        </p>
+      </div>
+    `;
+  } else if (balA <= 0) {
+    resultEl.innerHTML = `
+      <div style="text-align:center">
+        <p style="color:#ef4444;font-size:13px;margin-bottom:8px">💀 파산 시나리오</p>
+        <p style="font-size:28px;font-weight:900;color:#ef4444">₩0</p>
+        <p style="color:#aaa;font-size:13px;margin-top:6px">내일 이 금액을 쓰면 생존 자금이 바닥납니다!</p>
+        <p style="background:#2a0a0a;border:1px solid #ef4444;border-radius:8px;padding:10px;margin-top:12px;font-size:13px;color:#fca5a5">
+          🚨 비상금(₩${fmtMoney(gEmergencyFund)})만 남게 됩니다. 위험!
+        </p>
+      </div>
+    `;
+  } else {
+    var diff = limitA - gDailyLimit;
+    var diffColor = diff >= 0 ? '#22c55e' : '#ef4444';
+    var arrow = diff >= 0 ? '↑' : '↓';
+    resultEl.innerHTML = `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div style="background:#0a0a1a;border:1px solid #ef4444;border-radius:10px;padding:12px;text-align:center">
+          <p style="color:#ef4444;font-size:11px;margin-bottom:4px">💸 내일 ${fmtMoney(tomSpend)}원 지출 시</p>
+          <p style="font-size:22px;font-weight:900;color:#ef4444">₩${fmtMoney(limitA)}</p>
+          <p style="color:#888;font-size:11px;margin-top:4px">모레부터 하루 한도</p>
+          <p style="color:${diffColor};font-size:12px;margin-top:6px;font-weight:bold">${arrow} ${fmtMoney(Math.abs(diff))}원</p>
+        </div>
+        <div style="background:#0a1a0a;border:1px solid #22c55e;border-radius:10px;padding:12px;text-align:center">
+          <p style="color:#22c55e;font-size:11px;margin-bottom:4px">🎉 내일 무지출 성공 시</p>
+          <p style="font-size:22px;font-weight:900;color:#22c55e">₩${fmtMoney(limitB)}</p>
+          <p style="color:#888;font-size:11px;margin-top:4px">모레부터 하루 한도</p>
+          <p style="color:#22c55e;font-size:12px;margin-top:6px;font-weight:bold">↑ ${fmtMoney(limitB - gDailyLimit)}원</p>
+        </div>
+      </div>
+      <p style="color:#666;font-size:12px;text-align:center;margin-top:12px">
+        현재 하루 한도: ₩${fmtMoney(gDailyLimit)} | 남은 생존 자금: ₩${fmtMoney(gBalance)}
+      </p>
+    `;
+  }
+
+  // 바 차트 그리기
+  // 5일치 데이터: [내일, 모레(A), +2일(A), 모레(B), +2일(B)]
+  // 내일 하루 한도 (오늘 현재), 이후는 각 시나리오
+  var days = gDaysLeft;
+  var bars = [];
+  // 시나리오 A (지출): 내일 이후 각 날의 한도 시뮬
+  var runBalA = gBalance - tomSpend;
+  var runBalB = gBalance;
+  var labels = ['오늘', '내일', '모레', '+3일', '+4일'];
+
+  for (var i = 0; i < 5; i++) {
+    var dRemainA = Math.max(days - i, 1);
+    var dRemainB = Math.max(days - i, 1);
+    var lA, lB;
+    if (i === 0) {
+      lA = gDailyLimit;
+      lB = gDailyLimit;
+    } else if (i === 1) {
+      lA = tomSpend > 0 ? (runBalA > 0 ? Math.floor(runBalA / Math.max(days - 1, 1)) : 0) : gDailyLimit;
+      lB = Math.floor(runBalB / Math.max(days - 1, 1));
+    } else {
+      var subA = gBalance - tomSpend - (i - 1) * 0;
+      var subB = gBalance;
+      lA = Math.max(0, Math.floor((gBalance - tomSpend) / Math.max(days - i, 1)));
+      lB = Math.max(0, Math.floor(gBalance / Math.max(days - i, 1)));
+    }
+    bars.push({ lA, lB, label: labels[i] });
+  }
+
+  var maxVal = Math.max(...bars.map(b => Math.max(b.lA, b.lB)), 1);
+  chartEl.innerHTML = bars.map(function(b, i) {
+    var hA = Math.max(4, Math.round((b.lA / maxVal) * 100));
+    var hB = Math.max(4, Math.round((b.lB / maxVal) * 100));
+    var showBoth = tomSpend > 0 && i > 0;
+    if (!showBoth) {
+      return `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:2px">
+        <div style="width:100%;height:${hA}px;background:#ff6b00;border-radius:4px 4px 0 0;transition:height .4s"></div>
+        <span style="font-size:9px;color:#666;margin-top:2px">₩${b.lA >= 1000 ? Math.round(b.lA/1000)+'k' : b.lA}</span>
+      </div>`;
+    }
+    return `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:2px">
+      <div style="width:100%;display:flex;gap:1px;align-items:flex-end;height:${Math.max(hA,hB)}px">
+        <div style="flex:1;height:${hA}px;background:#ef4444;border-radius:4px 4px 0 0;transition:height .4s"></div>
+        <div style="flex:1;height:${hB}px;background:#22c55e;border-radius:4px 4px 0 0;transition:height .4s"></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ===== 초기화 =====
+calSetupY = NOW.getFullYear();
+calSetupM = NOW.getMonth();
+calDashY = NOW.getFullYear();
+calDashM = NOW.getMonth();
+renderCalSetup();
+showTab(0);
+</script>
+</body>
+</html>
